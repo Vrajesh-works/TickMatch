@@ -16,8 +16,9 @@ void put(std::uint8_t* p, T v) noexcept {
 
 template <typename T>
 T get(const std::uint8_t* p) noexcept {
-    std::make_unsigned_t<T> u = 0;
-    for (std::size_t i = 0; i < sizeof(T); ++i) u |= static_cast<decltype(u)>(p[i]) << (8 * i);
+    // Accumulate in 64 bits: shifting a narrow type promotes to int and trips -Wconversion.
+    std::uint64_t u = 0;
+    for (std::size_t i = 0; i < sizeof(T); ++i) u |= static_cast<std::uint64_t>(p[i]) << (8 * i);
     return static_cast<T>(u);
 }
 
