@@ -1,7 +1,9 @@
 # Runs tickmatch_replay on a LOBSTER file and checks its JSON summary.
-# Inputs: REPLAY (binary), INPUT (message file), MODE, OUT (summary path).
+# Inputs: REPLAY (binary), INPUT (message file), MODE, OUT (summary path),
+# EMULATOR (optional, '|' separated command prefix when cross compiling).
+string(REPLACE "|" ";" EMULATOR "${EMULATOR}")
 execute_process(
-    COMMAND ${REPLAY} --input ${INPUT} --mode ${MODE} --check-every 1000 --summary-json ${OUT} --quiet
+    COMMAND ${EMULATOR} ${REPLAY} --input ${INPUT} --mode ${MODE} --check-every 1000 --summary-json ${OUT} --quiet
     RESULT_VARIABLE rc)
 if(NOT rc EQUAL 0)
     message(FATAL_ERROR "tickmatch_replay exited with ${rc}")

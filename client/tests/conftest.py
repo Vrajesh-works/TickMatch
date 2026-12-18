@@ -13,6 +13,7 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
+    config.addinivalue_line("markers", "gateway: drives the tickmatch_gateway UDP server (skipped if absent)")
     config.addinivalue_line("markers", "regression: drives the tickmatch_replay binary (skipped if absent)")
 
 
