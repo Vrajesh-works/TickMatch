@@ -101,6 +101,27 @@ placed before the first message are unknown to the book: expect some
 `unknown id` rejects and unmatched executions in the summary for those, while
 the book invariants still hold.
 
+## UDP gateway
+
+`tickmatch_gateway` puts the engine behind a UDP socket. The point is the
+delivery semantics, not throughput: the client sends one fixed-size request at
+a time with a per-session sequence number and retransmits until it hears the
+reply. The gateway applies each sequence number once and answers a
+retransmission from a cached reply, so a lost request or a lost reply never
+drops or double-applies an order. The byte layout and rules are documented in
+[include/tickmatch/gateway.hpp](include/tickmatch/gateway.hpp).
+
+```sh
+build/release/apps/tickmatch_gateway --port 9000 --stats-json out/gateway.json
+python -m tickmatch_client.udp_drive --port 9000 --messages 400   # replays a stream, checks the book
+```
+
+I test it three ways: a unit test that simulates a lossy, duplicating network
+against a directly driven book, a real gateway process behind a user-space
+fault proxy (`make gateway-test`), and real packet loss between Linux network
+namespaces with a veth pair (`make netns-test`, needs sudo). In every case the
+final book has to equal the Python oracle's.
+
 ## Running tests
 
 | Command | What runs |

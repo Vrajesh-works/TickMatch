@@ -6,7 +6,7 @@ GENERATOR ?= Ninja
 CMAKE_EXTRA ?=
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all build test coverage regress aarch64 unit integration bench demo asan tsan format format-check lint py-test docker docker-test clean
+.PHONY: all build test coverage regress aarch64 gateway-test netns-test unit integration bench demo asan tsan format format-check lint py-test docker docker-test clean
 
 all: test
 
@@ -59,6 +59,15 @@ aarch64:
 	cmake --build build/aarch64 -j $(JOBS)
 	ctest --test-dir build/aarch64 --output-on-failure -j $(JOBS)
 	file build/aarch64/apps/tickmatch_replay
+
+# UDP gateway: real server process, loopback sockets, loss/duplication/reordering proxy.
+gateway-test: build
+	cd client && TICKMATCH_GATEWAY=$(abspath $(BUILD))/apps/tickmatch_gateway python3 -m pytest tests/test_udp_gateway.py -q \
+	    --junitxml=../out/junit-gateway.xml
+
+# Same fault scenarios with real packet loss between Linux network namespaces (needs sudo).
+netns-test: build
+	sudo env GATEWAY=$(abspath $(BUILD))/apps/tickmatch_gateway scripts/netns_fault_test.sh
 
 # Differential regression: drive the real binary, compare with the Python oracle, write JUnit XML.
 regress: build
