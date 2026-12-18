@@ -14,6 +14,7 @@ option(TICKMATCH_BUILD_TESTS "Build unit and integration tests" ON)
 option(TICKMATCH_BUILD_BENCHMARKS "Build Google Benchmark suite" ON)
 option(TICKMATCH_BUILD_APPS "Build the replay application" ON)
 set(TICKMATCH_SANITIZE "" CACHE STRING "Sanitizers to enable: address,undefined | thread | empty")
+option(TICKMATCH_BUILD_FUZZERS "Build libFuzzer targets (Clang only)" OFF)
 option(TICKMATCH_COVERAGE "Instrument for gcov line and branch coverage (use with Debug)" OFF)
 
 add_library(tickmatch_warnings INTERFACE)
@@ -23,6 +24,12 @@ target_compile_options(tickmatch_warnings INTERFACE -Wall -Wextra -Wpedantic -Wc
 if(TICKMATCH_SANITIZE)
     add_compile_options(-fsanitize=${TICKMATCH_SANITIZE} -fno-omit-frame-pointer -g)
     add_link_options(-fsanitize=${TICKMATCH_SANITIZE})
+endif()
+
+if(TICKMATCH_BUILD_FUZZERS)
+    # Instrument the library too, or the fuzzer cannot see which branches an input reaches.
+    add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=address,undefined)
 endif()
 
 if(TICKMATCH_COVERAGE)
@@ -50,6 +57,10 @@ if(TICKMATCH_BUILD_TESTS)
     FetchContent_MakeAvailable(googletest)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+if(TICKMATCH_BUILD_FUZZERS)
+    add_subdirectory(fuzz)
 endif()
 
 if(TICKMATCH_BUILD_BENCHMARKS)
