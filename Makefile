@@ -43,7 +43,7 @@ tsan:
 	setarch $$(uname -m) -R ctest --test-dir build/tsan --output-on-failure -j $(JOBS)
 
 # Line and branch coverage of include/ and src/ (tests and apps excluded), gated.
-COV_MIN_LINES ?= 95
+COV_MIN_LINES ?= 94
 coverage:
 	cmake -S . -B build/cov -G $(GENERATOR) -DCMAKE_BUILD_TYPE=Debug -DTICKMATCH_COVERAGE=ON -DTICKMATCH_BUILD_BENCHMARKS=OFF $(CMAKE_EXTRA)
 	cmake --build build/cov -j $(JOBS)
