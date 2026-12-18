@@ -110,6 +110,8 @@ the book invariants still hold.
 | `make asan` | Debug build with AddressSanitizer + UndefinedBehaviorSanitizer |
 | `make tsan` | ThreadSanitizer build (SPSC queue and pipeline replay) |
 | `make py-test` | pytest for the Python client |
+| `make regress` | differential regression of the binary against the Python oracle |
+| `make coverage` | gcov coverage with a line coverage gate |
 | `make lint` | clang-format check and ruff |
 | `make docker-test` | the Docker build stage, which runs the full suite |
 
@@ -134,6 +136,28 @@ a benchmark smoke run, and the Docker image plus the compose demo end to end.
 - **Integration**: `tickmatch_replay` replays the committed 10k-message sample
   in both modes; CTest checks the JSON summary (no rejects, every LOBSTER
   execution matched against the named order, invariants ok).
+
+## Verification
+
+I treat the engine like a unit under test, with a written plan in
+[docs/VERIFICATION.md](docs/VERIFICATION.md): numbered requirements, a trace
+from each one to the tests that check it, exit criteria and a triage workflow.
+
+- `make regress` replays generated, adversarial and hand-written streams
+  through the real binary in both modes and compares every counter with an
+  independent Python model (`client/tickmatch_client/oracle.py`). It writes
+  JUnit XML.
+- `make coverage` builds with gcov and fails below 94% line coverage of
+  `include/` and `src/`.
+- `python -m tickmatch_client.minimize` shrinks a failing stream to a few
+  lines and prints the command to reproduce it.
+- I checked the suite against a deliberately broken engine. A bug that stops
+  equal-price limit orders from crossing slipped past the original generator,
+  because it never sends crossing orders. That is why `gen_chaos.py` exists.
+  The minimizer then cut a 3,000 line failing stream down to 5 lines.
+
+CI publishes a dashboard (latest benchmarks, coverage, regression status) to
+GitHub Pages on every push to main once Pages is enabled for the repository.
 
 ## Results
 
