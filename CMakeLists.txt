@@ -14,6 +14,7 @@ option(TICKMATCH_BUILD_TESTS "Build unit and integration tests" ON)
 option(TICKMATCH_BUILD_BENCHMARKS "Build Google Benchmark suite" ON)
 option(TICKMATCH_BUILD_APPS "Build the replay application" ON)
 set(TICKMATCH_SANITIZE "" CACHE STRING "Sanitizers to enable: address,undefined | thread | empty")
+option(TICKMATCH_COVERAGE "Instrument for gcov line and branch coverage (use with Debug)" OFF)
 
 add_library(tickmatch_warnings INTERFACE)
 target_compile_options(tickmatch_warnings INTERFACE -Wall -Wextra -Wpedantic -Wconversion
@@ -22,6 +23,11 @@ target_compile_options(tickmatch_warnings INTERFACE -Wall -Wextra -Wpedantic -Wc
 if(TICKMATCH_SANITIZE)
     add_compile_options(-fsanitize=${TICKMATCH_SANITIZE} -fno-omit-frame-pointer -g)
     add_link_options(-fsanitize=${TICKMATCH_SANITIZE})
+endif()
+
+if(TICKMATCH_COVERAGE)
+    add_compile_options(--coverage -O0 -g)
+    add_link_options(--coverage)
 endif()
 
 add_subdirectory(src)

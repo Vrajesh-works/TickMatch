@@ -3,9 +3,10 @@
 
 BUILD ?= build/release
 GENERATOR ?= Ninja
+CMAKE_EXTRA ?=
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all build test unit integration bench demo asan tsan format format-check lint py-test docker docker-test clean
+.PHONY: all build test coverage regress unit integration bench demo asan tsan format format-check lint py-test docker docker-test clean
 
 all: test
 
@@ -40,6 +41,23 @@ tsan:
 	cmake -S . -B build/tsan -G $(GENERATOR) -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTICKMATCH_SANITIZE=thread -DTICKMATCH_BUILD_BENCHMARKS=OFF
 	setarch $$(uname -m) -R cmake --build build/tsan -j $(JOBS)
 	setarch $$(uname -m) -R ctest --test-dir build/tsan --output-on-failure -j $(JOBS)
+
+# Line and branch coverage of include/ and src/ (tests and apps excluded), gated.
+COV_MIN_LINES ?= 94
+coverage:
+	cmake -S . -B build/cov -G $(GENERATOR) -DCMAKE_BUILD_TYPE=Debug -DTICKMATCH_COVERAGE=ON -DTICKMATCH_BUILD_BENCHMARKS=OFF $(CMAKE_EXTRA)
+	cmake --build build/cov -j $(JOBS)
+	ctest --test-dir build/cov --output-on-failure -j $(JOBS)
+	mkdir -p out
+	gcovr --root . --filter 'include/' --filter 'src/' --exclude-throw-branches \
+	    --txt --html-details out/coverage.html --json-summary out/coverage.json \
+	    --fail-under-line $(COV_MIN_LINES) build/cov
+
+# Differential regression: drive the real binary, compare with the Python oracle, write JUnit XML.
+regress: build
+	mkdir -p out
+	cd client && TICKMATCH_REPLAY=$(abspath $(BUILD))/apps/tickmatch_replay python3 -m pytest tests/test_regression.py -q \
+	    --junitxml=../out/junit-regression.xml
 
 CXX_SOURCES = $(shell git ls-files '*.cpp' '*.hpp')
 

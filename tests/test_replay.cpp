@@ -66,6 +66,26 @@ INSTANTIATE_TEST_SUITE_P(Modes, ReplayTest,
                              return std::string(to_string(param_info.param));
                          });
 
+TEST(Replay, PacedPipelineMatchesUnpaced) {
+    ReplayOptions opt;
+    opt.mode = ReplayMode::Pipeline;
+    opt.rate = 2'000'000;  // paced ingest: same counts, e2e latency recorded for every request
+    const auto s = std::make_unique<ReplayStats>(replay_lobster(kStream, opt));
+    EXPECT_EQ(s->requests, 7u);
+    EXPECT_EQ(s->fills, 1u);
+    EXPECT_EQ(s->e2e_latency.count(), 7u);
+    EXPECT_TRUE(s->invariants_ok);
+}
+
+TEST(Replay, JsonEscapesInvariantErrorText) {
+    ReplayStats st;
+    st.invariants_ok = false;
+    st.invariant_error = "bad \"quote\" back\\slash\ttab";
+    const std::string json = to_json(st, ReplayMode::Inline);
+    EXPECT_NE(json.find("bad \\\"quote\\\" back\\\\slash tab"), std::string::npos) << json;
+    EXPECT_NE(json.find("\"invariants_ok\":false"), std::string::npos);
+}
+
 TEST(Replay, EmptyInput) {
     const auto s = std::make_unique<ReplayStats>(replay_lobster("", ReplayOptions{}));
     EXPECT_EQ(s->requests, 0u);

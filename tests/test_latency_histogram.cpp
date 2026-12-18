@@ -107,3 +107,13 @@ TEST(LatencyHistogram, CsvListsNonEmptyBuckets) {
     EXPECT_NE(csv.find("5,5,2\n"), std::string::npos);
     EXPECT_EQ(std::count(csv.begin(), csv.end(), '\n'), 3);
 }
+
+TEST(LatencyHistogram, SummaryListsCountAndPercentiles) {
+    LatencyHistogram h;
+    for (std::uint64_t v = 1; v <= 100; ++v) h.record(v);
+    const std::string text = h.summary();
+    EXPECT_NE(text.find("count=100"), std::string::npos) << text;
+    EXPECT_NE(text.find("min=1ns"), std::string::npos) << text;
+    EXPECT_NE(text.find("p50=50ns"), std::string::npos) << text;
+    EXPECT_NE(text.find("max=100ns"), std::string::npos) << text;
+}
