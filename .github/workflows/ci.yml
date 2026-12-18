@@ -82,6 +82,27 @@ jobs:
       - name: Build and test
         run: make ${{ matrix.target }}
 
+  aarch64:
+    name: aarch64 (cross build, tests under QEMU)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install cross toolchain and emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
+          pip install -e "client[dev]"
+      - name: Cross build and run all tests under qemu-aarch64
+        run: make aarch64
+      - name: Differential regression against the aarch64 binary
+        run: |
+          cd client
+          TICKMATCH_REPLAY="$GITHUB_WORKSPACE/scripts/qemu-aarch64-replay.sh" TM_SEEDS=4 TM_MESSAGES=10000 \
+            python -m pytest tests/test_regression.py -q
+
   coverage:
     name: Coverage (gcov, gated)
     runs-on: ubuntu-24.04

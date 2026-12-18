@@ -19,6 +19,8 @@ if(TICKMATCH_BUILD_APPS)
         add_test(NAME integration.replay_sample.${mode}
                  COMMAND ${CMAKE_COMMAND}
                          -DREPLAY=$<TARGET_FILE:tickmatch_replay>
+                         # Set only when cross compiling: the emulator that runs the binary.
+                         "-DEMULATOR=$<JOIN:${CMAKE_CROSSCOMPILING_EMULATOR},|>"
                          -DINPUT=${PROJECT_SOURCE_DIR}/data/sample/synthetic_messages.csv
                          -DMODE=${mode}
                          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/summary_${mode}.json

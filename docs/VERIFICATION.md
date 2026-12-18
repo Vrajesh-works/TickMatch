@@ -21,6 +21,7 @@ binary. Out of scope: network protocols, persistence, multiple instruments.
 | L3 Differential regression (system) | `client/tests/test_regression.py` | The real binary, both modes, compared with an independent Python oracle (`client/tickmatch_client/oracle.py`) on generated, adversarial and hand-written streams |
 | L4 Sanitizers | CI jobs `asan`, `tsan` | Memory errors, undefined behaviour and data races under L1 to L3 |
 | L5 Coverage | `make coverage` | Shows which lines no layer reaches; gated in CI |
+| L5b Second architecture | CI job `aarch64`, `make aarch64` | The same C++ suite and the Python regression run on a cross-compiled 64-bit Arm binary under `qemu-user` (BlueField cores are Arm) |
 | L6 Performance | `bench/`, CI smoke run | Not a pass/fail gate for correctness; tracks latency and throughput |
 
 ## Requirements and trace
@@ -47,7 +48,7 @@ binary. Out of scope: network protocols, persistence, multiple instruments.
 A change is releasable when all of these hold:
 
 1. All C++ tests pass on gcc and clang (L1, L2).
-2. ASan, UBSan and TSan jobs are clean.
+2. ASan, UBSan and TSan jobs are clean, and the aarch64 job passes.
 3. `make regress` passes for every seed in the default set (L3).
 4. Line coverage of `include/` and `src/` is at least `COV_MIN_LINES` (94).
 5. The benchmark smoke run completes.
@@ -78,6 +79,11 @@ against a deliberately broken engine.
 
 ## Known limits
 
+- The aarch64 job runs on an x86 host under QEMU user emulation. It proves the
+  code builds and behaves correctly on the Arm instruction set and ABI. It
+  does not reproduce Arm's weaker memory ordering, so it cannot expose a
+  missing barrier in the SPSC queue, and it says nothing about Arm timing.
+  Real Arm hardware would be needed for both.
 - The oracle and the engine share one author and one reading of the rules in
   `docs/PLAN.md`. A misreading of how LOBSTER defines an event would be copied
   into both. Replay of real LOBSTER sample days is listed as future work for

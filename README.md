@@ -111,6 +111,7 @@ the book invariants still hold.
 | `make tsan` | ThreadSanitizer build (SPSC queue and pipeline replay) |
 | `make py-test` | pytest for the Python client |
 | `make regress` | differential regression of the binary against the Python oracle |
+| `make aarch64` | cross-compile for 64-bit Arm and run the whole suite under QEMU |
 | `make coverage` | gcov coverage with a line coverage gate |
 | `make lint` | clang-format check and ruff |
 | `make docker-test` | the Docker build stage, which runs the full suite |
