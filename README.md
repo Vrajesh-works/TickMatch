@@ -132,6 +132,7 @@ final book has to equal the Python oracle's.
 | `make tsan` | ThreadSanitizer build (SPSC queue and pipeline replay) |
 | `make py-test` | pytest for the Python client |
 | `make regress` | differential regression of the binary against the Python oracle |
+| `make fuzz` | libFuzzer on the parser and the gateway (`FUZZ_SECONDS=30` by default, needs clang) |
 | `make aarch64` | cross-compile for 64-bit Arm and run the whole suite under QEMU |
 | `make coverage` | gcov coverage with a line coverage gate |
 | `make lint` | clang-format check and ruff |
@@ -177,6 +178,17 @@ from each one to the tests that check it, exit criteria and a triage workflow.
   equal-price limit orders from crossing slipped past the original generator,
   because it never sends crossing orders. That is why `gen_chaos.py` exists.
   The minimizer then cut a 3,000 line failing stream down to 5 lines.
+
+- `make fuzz` builds two libFuzzer targets with ASan and UBSan. One feeds
+  arbitrary bytes to the LOBSTER parser and a full replay and requires the book
+  invariants to hold after every request. The other sends arbitrary datagram
+  sequences to the gateway and requires that a retransmission always gets the
+  identical cached reply. The committed seed corpus also runs as an ordinary
+  test. A gateway that re-applies retransmissions is found within seconds.
+- On every pull request CI builds the base and the head on the same runner,
+  benchmarks both, and fails if the head is more than 50% slower on a
+  benchmark (`tickmatch_client/compare_bench.py`). It re-measures once before
+  failing because shared runners are noisy.
 
 CI publishes a dashboard (latest benchmarks, coverage, regression status) to
 GitHub Pages on every push to main once Pages is enabled for the repository.

@@ -23,7 +23,8 @@ binary. Out of scope: network protocols, persistence, multiple instruments.
 | L5 Coverage | `make coverage` | Shows which lines no layer reaches; gated in CI |
 | L5b Second architecture | CI job `aarch64`, `make aarch64` | The same C++ suite and the Python regression run on a cross-compiled 64-bit Arm binary under `qemu-user` (BlueField cores are Arm) |
 | L5c Network faults | `make gateway-test`, `make netns-test`, CI job `gateway` | UDP gateway driven under loss, duplication, delay and reordering; final book compared with the oracle |
-| L6 Performance | `bench/`, CI smoke run | Not a pass/fail gate for correctness; tracks latency and throughput |
+| L5d Fuzzing | `fuzz/`, `make fuzz`, CI job `fuzz` | libFuzzer with ASan and UBSan on the LOBSTER parser plus full replay (book invariants checked after every request) and on arbitrary datagram sequences to the gateway; the seed corpus is replayed as a CTest test |
+| L6 Performance | `bench/`, CI jobs `build-test` (smoke) and `bench-gate` | Smoke run everywhere; on pull requests the base and head are built and benchmarked on the same runner and a slowdown above 50% fails |
 
 ## Requirements and trace
 
@@ -46,6 +47,8 @@ binary. Out of scope: network protocols, persistence, multiple instruments.
 | R15 | A UDP request is applied to the book exactly once, however many times the datagram is lost, duplicated, delayed or reordered | `Gateway.ExactlyOnceUnderLossAndDuplication` (unit, simulated network); `test_exactly_once_under_faults` (real process, user-space fault proxy); `scripts/netns_fault_test.sh` (real kernel packet loss between network namespaces) |
 | R16 | A retransmitted request gets the original reply without touching the book; an out-of-sequence request is refused and not applied | `RetransmissionGetsCachedReplyAndIsNotReapplied`, `StaleOldRequestIsRejectedNotReplayed`, `SequenceGapIsRejectedAndNothingApplied`, `NewSessionMustStartAtOne` |
 | R17 | Malformed datagrams, unknown types and excess sessions never crash or corrupt the gateway | `MalformedDatagramIsDroppedWithoutReply`, `UnknownTypeAndSideAreBadRequestsThatConsumeTheSequence`, `SessionLimitRefusesNewSessionsButServesExisting`, `test_garbage_datagrams_do_not_disturb_the_gateway`, `test_cli_errors` |
+| R18 | No byte sequence crashes the parser, breaks the book invariants in replay, or crashes the gateway; a retransmission always gets the byte-identical cached reply | `fuzz/fuzz_lobster.cpp`, `fuzz/fuzz_gateway.cpp`, `fuzz.corpus.*` CTest tests, CI job `fuzz` |
+| R19 | A change that makes the matching path markedly slower is caught before merge | CI job `bench-gate`, `tickmatch_client/compare_bench.py` and its tests |
 
 ## Exit criteria
 

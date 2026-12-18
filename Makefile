@@ -4,9 +4,11 @@
 BUILD ?= build/release
 GENERATOR ?= Ninja
 CMAKE_EXTRA ?=
+FUZZ_CXX ?= clang++
+FUZZ_CC ?= clang
 JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
-.PHONY: all build test coverage regress aarch64 gateway-test netns-test unit integration bench demo asan tsan format format-check lint py-test docker docker-test clean
+.PHONY: all build test coverage regress aarch64 gateway-test netns-test fuzz bench-compare unit integration bench demo asan tsan format format-check lint py-test docker docker-test clean
 
 all: test
 
@@ -68,6 +70,23 @@ gateway-test: build
 # Same fault scenarios with real packet loss between Linux network namespaces (needs sudo).
 netns-test: build
 	sudo env GATEWAY=$(abspath $(BUILD))/apps/tickmatch_gateway scripts/netns_fault_test.sh
+
+# libFuzzer (needs clang and its fuzzer runtime). Replays the committed seed corpus, then
+# fuzzes each target for FUZZ_SECONDS. New inputs go to out/fuzz, never into fuzz/corpus
+# (libFuzzer writes to the FIRST corpus directory, so the output directory is listed first).
+FUZZ_SECONDS ?= 30
+fuzz:
+	cmake -S . -B build/fuzz -G $(GENERATOR) -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=$(FUZZ_CXX) -DCMAKE_C_COMPILER=$(FUZZ_CC) -DTICKMATCH_BUILD_FUZZERS=ON -DTICKMATCH_BUILD_BENCHMARKS=OFF $(CMAKE_EXTRA)
+	cmake --build build/fuzz -j $(JOBS)
+	ctest --test-dir build/fuzz -L fuzz --output-on-failure
+	for t in lobster gateway; do \
+	    mkdir -p out/fuzz/$$t; \
+	    build/fuzz/fuzz/tickmatch_fuzz_$$t out/fuzz/$$t fuzz/corpus/$$t -max_total_time=$(FUZZ_SECONDS) -artifact_prefix=out/fuzz/$$t/ || exit 1; \
+	done
+
+# Benchmark regression check between two Google Benchmark JSON files (same machine, same job).
+bench-compare:
+	cd client && python3 -m tickmatch_client.compare_bench $(abspath $(BASE_JSON)) $(abspath $(HEAD_JSON))
 
 # Differential regression: drive the real binary, compare with the Python oracle, write JUnit XML.
 regress: build

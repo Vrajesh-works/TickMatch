@@ -109,6 +109,63 @@ jobs:
           name: junit-gateway
           path: out/junit-gateway.xml
 
+  fuzz:
+    name: Fuzzing (libFuzzer, 60 s per target)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang and the fuzzer runtime
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+      - name: Build, replay the seed corpus, fuzz both targets
+        run: make fuzz FUZZ_SECONDS=60 FUZZ_CXX=clang++-18 FUZZ_CC=clang-18
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: out/fuzz/**/crash-*
+
+  bench-gate:
+    name: Benchmark regression gate (base vs head)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: head
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build base and head
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+          for d in base head; do
+            cmake -S "$d" -B "$d/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DTICKMATCH_BUILD_TESTS=OFF
+            cmake --build "$d/build" --target tickmatch_bench
+          done
+      - name: Compare (re-measure once before failing, shared runners are noisy)
+        run: |
+          measure() {
+            for d in base head; do
+              "$d/build/bench/tickmatch_bench" --benchmark_repetitions=5 --benchmark_report_aggregates_only=true \
+                --benchmark_min_time=0.1s --benchmark_format=json > "$d.json"
+            done
+          }
+          compare() { PYTHONPATH=head/client python3 -m tickmatch_client.compare_bench base.json head.json --threshold 0.5; }
+          measure
+          if ! compare > report.md; then
+            echo "first comparison failed, measuring again"
+            measure
+            compare > report.md
+          fi
+      - name: Publish the comparison
+        if: always()
+        run: |
+          [ -f report.md ] && { echo "### Benchmark comparison (base vs head)"; cat report.md; } >> "$GITHUB_STEP_SUMMARY" || true
+
   aarch64:
     name: aarch64 (cross build, tests under QEMU)
     runs-on: ubuntu-24.04
